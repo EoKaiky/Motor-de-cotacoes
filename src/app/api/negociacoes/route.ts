@@ -47,13 +47,10 @@ export async function POST(request: Request) {
 
     const catalogo = await obterCatalogo();
     const resultado = calcularCotacao(catalogo, payload.entrada);
-    if (resultado.status !== "ok") {
-      return NextResponse.json(
-        { erro: "Só é possível emitir propostas para cotações dentro da tabela." },
-        { status: 422 },
-      );
+    if (resultado.status === "erro") {
+      return NextResponse.json({ erro: resultado.mensagem }, { status: 422 });
     }
-    if (!resultado.plano_escolhido) {
+    if (resultado.status === "ok" && !resultado.plano_escolhido) {
       return NextResponse.json(
         { erro: "Escolha um plano antes de gerar a proposta." },
         { status: 422 },
@@ -78,22 +75,36 @@ export async function POST(request: Request) {
       .single();
     if (perfilErro) throw perfilErro;
 
+    const dadosVeiculo =
+      resultado.status === "ok"
+        ? resultado.veiculo
+        : {
+            tipo: payload.entrada.tipo,
+            marca: payload.entrada.marca ?? "",
+            modelo: payload.entrada.modelo ?? "",
+            ano_modelo: payload.entrada.ano_modelo,
+            valor_fipe_centavos: payload.entrada.valor_fipe_centavos,
+            uf: payload.entrada.uf ?? "",
+          };
     const veiculo = {
       placa,
-      tipo: payload.entrada.tipo,
-      marca: resultado.veiculo.marca,
-      modelo: resultado.veiculo.modelo,
-      ano_modelo: resultado.veiculo.ano_modelo ?? null,
-      valor_fipe_centavos: resultado.veiculo.valor_fipe_centavos,
-      uf: resultado.veiculo.uf,
+      tipo: dadosVeiculo.tipo,
+      marca: dadosVeiculo.marca,
+      modelo: dadosVeiculo.modelo,
+      ano_modelo: dadosVeiculo.ano_modelo ?? null,
+      valor_fipe_centavos: dadosVeiculo.valor_fipe_centavos,
+      uf: dadosVeiculo.uf,
       base: payload.entrada.base,
     };
-    const propostaPublica = {
-      cliente_nome: nome,
-      veiculo,
-      resultado,
-      vendedor: { nome: perfil.nome, telefone: perfil.telefone },
-    };
+    const propostaPublica =
+      resultado.status === "ok"
+        ? {
+            cliente_nome: nome,
+            veiculo,
+            resultado,
+            vendedor: { nome: perfil.nome, telefone: perfil.telefone },
+          }
+        : null;
     const { data, error } = await admin.rpc("emitir_negociacao", {
       p_usuario_id: usuarioId,
       p_cliente: { nome, celular, email },
@@ -109,7 +120,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         numero: String(registro.numero).padStart(6, "0"),
-        url: `/proposta/${registro.token_publico}`,
+        url: resultado.status === "ok" ? `/proposta/${registro.token_publico}` : null,
       },
       { status: 201 },
     );

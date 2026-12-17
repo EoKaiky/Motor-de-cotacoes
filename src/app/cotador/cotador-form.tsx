@@ -113,8 +113,12 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
       });
       const corpo = await resposta.json();
       if (!resposta.ok) throw new Error(corpo.erro ?? "Não foi possível gerar a proposta.");
-      setLinkProposta(corpo.url as string);
-      setAviso(`Proposta ${corpo.numero as string} salva com sucesso.`);
+      setLinkProposta(typeof corpo.url === "string" ? corpo.url : "");
+      setAviso(
+        corpo.url
+          ? `Proposta ${corpo.numero as string} salva com sucesso.`
+          : `Negociação ${corpo.numero as string} registrada sem proposta: veículo fora da tabela.`,
+      );
     } catch (erro) {
       setAviso(erro instanceof Error ? erro.message : "Ocorreu um erro ao salvar a proposta.");
     } finally {
@@ -295,6 +299,14 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
             {resultado.teto_centavos !== null && (
               <p>Teto desta categoria: {moeda(resultado.teto_centavos)}</p>
             )}
+            <button
+              className="primary-button"
+              type="button"
+              onClick={gerarProposta}
+              disabled={salvando}
+            >
+              {salvando ? "Registrando…" : "Registrar negociação sem proposta"}
+            </button>
           </div>
         )}
         {resultado?.status === "ok" && (
