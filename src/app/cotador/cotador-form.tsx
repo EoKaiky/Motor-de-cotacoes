@@ -1,0 +1,433 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import type { EntradaCotacao, ResultadoCotacao } from "@/lib/motor-cotacao";
+
+type Opcao = { id: string; nome: string };
+
+function centavosDoCampo(valor: string): number | undefined {
+  const limpo = valor.trim().replace(/\./g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(limpo)) return undefined;
+  return Math.round(Number(limpo) * 100);
+}
+
+function moeda(centavos: number): string {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+    centavos / 100,
+  );
+}
+
+export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: string[] }) {
+  const [resultado, setResultado] = useState<ResultadoCotacao | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
+  const [base, setBase] = useState(bases[0]?.id ?? "");
+  const [uf, setUf] = useState(ufs[0] ?? "");
+  const [tipo, setTipo] = useState<EntradaCotacao["tipo"]>("carro");
+  const [marca, setMarca] = useState("");
+  const [modelo, setModelo] = useState("");
+  const [ano, setAno] = useState("");
+  const [fipe, setFipe] = useState("");
+  const [plano, setPlano] = useState("");
+  const [cupom, setCupom] = useState("");
+  const [adesao, setAdesao] = useState("");
+  const [adicionais, setAdicionais] = useState<Record<string, string[]>>({});
+  const [clienteNome, setClienteNome] = useState("");
+  const [clienteCelular, setClienteCelular] = useState("");
+  const [clienteEmail, setClienteEmail] = useState("");
+  const [placa, setPlaca] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [linkProposta, setLinkProposta] = useState("");
+
+  function montarEntrada(): EntradaCotacao | null {
+    const valorFipe = centavosDoCampo(fipe);
+    if (valorFipe === undefined) {
+      setAviso("Informe o valor FIPE em reais, por exemplo 77.829,00.");
+      return null;
+    }
+    const adesaoCentavos = adesao ? centavosDoCampo(adesao) : undefined;
+    if (adesao && adesaoCentavos === undefined) {
+      setAviso("Informe a adesão combinada em reais, com até duas casas decimais.");
+      return null;
+    }
+    return {
+      data,
+      base,
+      uf,
+      tipo,
+      marca,
+      modelo,
+      valor_fipe_centavos: valorFipe,
+      ...(ano ? { ano_modelo: Number(ano) } : {}),
+      ...(plano ? { plano } : {}),
+      ...(cupom ? { cupom_pct: Number(cupom) } : {}),
+      ...(Object.keys(adicionais).length ? { adicionais } : {}),
+      ...(adesao && plano && adesaoCentavos !== undefined
+        ? { adesoes: { [plano]: adesaoCentavos } }
+        : {}),
+    };
+  }
+
+  async function cotar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAviso("");
+    const payload = montarEntrada();
+    if (!payload) return;
+    setCarregando(true);
+    try {
+      const resposta = await fetch("/api/cotador", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const corpo = await resposta.json();
+      if (!resposta.ok) throw new Error(corpo.erro ?? "Não foi possível calcular a cotação.");
+      setResultado(corpo as ResultadoCotacao);
+    } catch (erro) {
+      setAviso(erro instanceof Error ? erro.message : "Ocorreu um erro ao calcular a cotação.");
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function gerarProposta() {
+    setAviso("");
+    setLinkProposta("");
+    const entrada = montarEntrada();
+    if (!entrada) return;
+    if (!clienteNome.trim() || !clienteCelular.trim() || !placa.trim()) {
+      setAviso("Informe nome, celular e placa do cliente para gerar a proposta.");
+      return;
+    }
+    setSalvando(true);
+    try {
+      const resposta = await fetch("/api/negociacoes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cliente: { nome: clienteNome, celular: clienteCelular, email: clienteEmail },
+          placa,
+          entrada,
+        }),
+      });
+      const corpo = await resposta.json();
+      if (!resposta.ok) throw new Error(corpo.erro ?? "Não foi possível gerar a proposta.");
+      setLinkProposta(corpo.url as string);
+      setAviso(`Proposta ${corpo.numero as string} salva com sucesso.`);
+    } catch (erro) {
+      setAviso(erro instanceof Error ? erro.message : "Ocorreu um erro ao salvar a proposta.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function marcarAdicional(planoId: string, adicionalId: string, marcado: boolean) {
+    setAdicionais((atuais) => {
+      const doPlano = new Set(atuais[planoId] ?? []);
+      if (marcado) doPlano.add(adicionalId);
+      else doPlano.delete(adicionalId);
+      return { ...atuais, [planoId]: [...doPlano] };
+    });
+  }
+
+  return (
+    <div className="quote-layout">
+      <form className="form-card" onSubmit={cotar}>
+        <fieldset>
+          <legend>Dados do cliente</legend>
+          <div className="fields-grid">
+            <label>
+              Nome
+              <input
+                value={clienteNome}
+                onChange={(event) => setClienteNome(event.target.value)}
+                maxLength={120}
+              />
+            </label>
+            <label>
+              Celular
+              <input
+                type="tel"
+                value={clienteCelular}
+                onChange={(event) => setClienteCelular(event.target.value)}
+                maxLength={30}
+              />
+            </label>
+            <label>
+              E-mail (opcional)
+              <input
+                type="email"
+                value={clienteEmail}
+                onChange={(event) => setClienteEmail(event.target.value)}
+                maxLength={254}
+              />
+            </label>
+            <label>
+              Placa
+              <input
+                value={placa}
+                onChange={(event) => setPlaca(event.target.value.toUpperCase())}
+                maxLength={10}
+              />
+            </label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Veículo e circulação</legend>
+          <div className="fields-grid">
+            <label>
+              Tipo
+              <select
+                value={tipo}
+                onChange={(event) => setTipo(event.target.value as EntradaCotacao["tipo"])}
+              >
+                <option value="carro">Carro</option>
+                <option value="moto">Moto</option>
+                <option value="caminhao">Caminhão</option>
+              </select>
+            </label>
+            <label>
+              Marca
+              <input
+                value={marca}
+                onChange={(event) => setMarca(event.target.value)}
+                required={tipo !== "caminhao"}
+                placeholder="Ex.: Hyundai"
+              />
+            </label>
+            <label>
+              Modelo
+              <input
+                value={modelo}
+                onChange={(event) => setModelo(event.target.value)}
+                required={tipo !== "caminhao"}
+                placeholder="Como consta na FIPE"
+              />
+            </label>
+            <label>
+              Ano modelo
+              <input
+                type="number"
+                min="1900"
+                max="2100"
+                value={ano}
+                onChange={(event) => setAno(event.target.value)}
+                placeholder="2018"
+              />
+            </label>
+            <label>
+              Valor FIPE (R$)
+              <input
+                inputMode="decimal"
+                value={fipe}
+                onChange={(event) => setFipe(event.target.value)}
+                required
+                placeholder="77.829,00"
+              />
+            </label>
+            <label>
+              Estado onde circula
+              <select value={uf} onChange={(event) => setUf(event.target.value)} required>
+                <option value="">Selecione</option>
+                {ufs.map((estado) => (
+                  <option key={estado} value={estado}>
+                    {estado}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Base de vendas
+              <select value={base} onChange={(event) => setBase(event.target.value)} required>
+                {bases.map((opcao) => (
+                  <option key={opcao.id} value={opcao.id}>
+                    {opcao.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Data da cotação
+              <input
+                type="date"
+                value={data}
+                onChange={(event) => setData(event.target.value)}
+                required
+              />
+            </label>
+          </div>
+        </fieldset>
+        <button className="primary-button" type="submit" disabled={carregando}>
+          {carregando ? "Calculando…" : "Calcular planos"}
+        </button>
+        {aviso && (
+          <p className="form-alert" role="alert">
+            {aviso}
+          </p>
+        )}
+      </form>
+
+      <section className="result-column" aria-live="polite">
+        {!resultado && (
+          <div className="empty-state">
+            <span className="empty-icon">↗</span>
+            <h2>Compare as opções</h2>
+            <p>Preencha os dados do veículo para ver planos, mensalidade, adesão e participação.</p>
+          </div>
+        )}
+        {resultado?.status === "erro" && (
+          <div className="result-card alert-card">
+            <p className="eyebrow">NÃO FOI POSSÍVEL COTAR</p>
+            <h2>{resultado.mensagem}</h2>
+            <p>
+              Código: <code>{resultado.codigo}</code>
+            </p>
+          </div>
+        )}
+        {resultado?.status === "fora_da_tabela" && (
+          <div className="result-card alert-card">
+            <p className="eyebrow">FORA DA TABELA</p>
+            <h2>{resultado.mensagem}</h2>
+            <p>
+              Motivo: <code>{resultado.motivo}</code>
+            </p>
+            {resultado.teto_centavos !== null && (
+              <p>Teto desta categoria: {moeda(resultado.teto_centavos)}</p>
+            )}
+          </div>
+        )}
+        {resultado?.status === "ok" && (
+          <>
+            <div className="result-card summary-card">
+              <div>
+                <p className="eyebrow">RESULTADO DO CÁLCULO</p>
+                <h2>{resultado.categoria.replaceAll("_", " ")}</h2>
+                <p>
+                  {resultado.regional} · tabela {resultado.tabela}
+                </p>
+              </div>
+              <div className="summary-amount">
+                <span>Participação</span>
+                <strong>{moeda(resultado.participacao.valor_centavos)}</strong>
+              </div>
+            </div>
+            <div className="adjustments-card">
+              <div className="fields-grid">
+                <label>
+                  Plano escolhido
+                  <select value={plano} onChange={(event) => setPlano(event.target.value)}>
+                    <option value="">Comparar todos</option>
+                    {resultado.planos.map((item) => (
+                      <option key={item.plano} value={item.plano}>
+                        {item.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Cupom
+                  <select value={cupom} onChange={(event) => setCupom(event.target.value)}>
+                    <option value="">Sem cupom</option>
+                    <option value="5">5%</option>
+                    <option value="10">10%</option>
+                    <option value="15">15%</option>
+                  </select>
+                </label>
+                <label>
+                  Adesão combinada (R$)
+                  <input
+                    inputMode="decimal"
+                    value={adesao}
+                    onChange={(event) => setAdesao(event.target.value)}
+                    placeholder="Em branco mantém a tabela"
+                  />
+                </label>
+              </div>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={(event) => {
+                  const form = event.currentTarget.closest(".quote-layout")?.querySelector("form");
+                  form?.requestSubmit();
+                }}
+              >
+                Atualizar valores
+              </button>
+            </div>
+            <div className="plans-grid">
+              {resultado.planos.map((item) => (
+                <article
+                  className={`plan-card${item.selecionado ? " selected-plan" : ""}`}
+                  key={item.plano}
+                >
+                  {item.selecionado && <span className="selected-label">ESCOLHIDO</span>}
+                  <p className="eyebrow">PLANO</p>
+                  <h2>{item.nome}</h2>
+                  <p className="plan-description">{item.descricao}</p>
+                  <p className="price">
+                    {moeda(item.mensalidade_final_centavos)}
+                    <span>/mês</span>
+                  </p>
+                  <p className="price-note">
+                    Tabela: {moeda(item.mensalidade_original_centavos)} · Adesão:{" "}
+                    {moeda(item.adesao_final_centavos)}
+                  </p>
+                  <h3>Inclui</h3>
+                  <ul className="service-list">
+                    {item.servicos.map((servico, index) => (
+                      <li key={`${item.plano}-servico-${index}`}>{servico}</li>
+                    ))}
+                  </ul>
+                  {!!item.adicionais.length && (
+                    <>
+                      <h3>Adicionais</h3>
+                      <div className="add-on-list">
+                        {item.adicionais.map((adicional) => (
+                          <label key={adicional.id}>
+                            <input
+                              type="checkbox"
+                              checked={adicional.marcado}
+                              onChange={(event) =>
+                                marcarAdicional(item.plano, adicional.id, event.target.checked)
+                              }
+                            />
+                            {adicional.nome}
+                            <span>{moeda(adicional.preco_centavos)}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </article>
+              ))}
+            </div>
+            <p className="quote-validity">
+              Esta simulação vale até{" "}
+              {new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" }).format(
+                new Date(`${resultado.valida_ate}T00:00:00Z`),
+              )}
+              .
+            </p>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={gerarProposta}
+              disabled={salvando}
+            >
+              {salvando ? "Salvando…" : "Gerar proposta para o cliente"}
+            </button>
+            {linkProposta && (
+              <p className="quote-validity">
+                Link público:{" "}
+                <a href={linkProposta} target="_blank" rel="noreferrer">
+                  Abrir proposta
+                </a>
+              </p>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

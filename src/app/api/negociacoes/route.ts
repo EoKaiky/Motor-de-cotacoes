@@ -1,0 +1,120 @@
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import { obterCatalogo } from "@/lib/catalogo/obter-catalogo";
+import { calcularCotacao, type EntradaCotacao } from "@/lib/motor-cotacao";
+import { createClient } from "@/lib/supabase/server";
+
+type Payload = {
+  cliente?: { nome?: string; celular?: string; email?: string };
+  placa?: string;
+  entrada?: EntradaCotacao;
+};
+
+function texto(valor: unknown, maximo: number): string | null {
+  if (typeof valor !== "string") return null;
+  const limpo = valor.trim();
+  return limpo && limpo.length <= maximo ? limpo : null;
+}
+
+export async function POST(request: Request) {
+  let payload: Payload;
+  try {
+    payload = (await request.json()) as Payload;
+  } catch {
+    return NextResponse.json({ erro: "Corpo da requisição inválido." }, { status: 400 });
+  }
+
+  const nome = texto(payload.cliente?.nome, 120);
+  const celular = texto(payload.cliente?.celular, 30);
+  const email = payload.cliente?.email ? texto(payload.cliente.email, 254) : null;
+  const placa = texto(payload.placa, 10)
+    ?.toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  if (!nome || !celular || (payload.cliente?.email && !email) || !placa || !payload.entrada) {
+    return NextResponse.json(
+      { erro: "Confira nome, celular, placa e dados da cotação." },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const session = await createClient();
+    const { data: claimsData, error: authError } = await session.auth.getClaims();
+    const usuarioId = claimsData?.claims?.sub;
+    if (authError || typeof usuarioId !== "string") {
+      return NextResponse.json({ erro: "Entre novamente para salvar a cotação." }, { status: 401 });
+    }
+
+    const catalogo = await obterCatalogo();
+    const resultado = calcularCotacao(catalogo, payload.entrada);
+    if (resultado.status !== "ok") {
+      return NextResponse.json(
+        { erro: "Só é possível emitir propostas para cotações dentro da tabela." },
+        { status: 422 },
+      );
+    }
+    if (!resultado.plano_escolhido) {
+      return NextResponse.json(
+        { erro: "Escolha um plano antes de gerar a proposta." },
+        { status: 422 },
+      );
+    }
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const secret = process.env.SUPABASE_SECRET_KEY;
+    if (!url || !secret) {
+      return NextResponse.json(
+        { erro: "A gravação depende da configuração do Supabase." },
+        { status: 503 },
+      );
+    }
+    const admin = createSupabaseClient(url, secret, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: perfil, error: perfilErro } = await session
+      .from("profiles")
+      .select("nome, telefone")
+      .eq("id", usuarioId)
+      .single();
+    if (perfilErro) throw perfilErro;
+
+    const veiculo = {
+      placa,
+      tipo: payload.entrada.tipo,
+      marca: resultado.veiculo.marca,
+      modelo: resultado.veiculo.modelo,
+      ano_modelo: resultado.veiculo.ano_modelo ?? null,
+      valor_fipe_centavos: resultado.veiculo.valor_fipe_centavos,
+      uf: resultado.veiculo.uf,
+      base: payload.entrada.base,
+    };
+    const propostaPublica = {
+      cliente_nome: nome,
+      veiculo,
+      resultado,
+      vendedor: { nome: perfil.nome, telefone: perfil.telefone },
+    };
+    const { data, error } = await admin.rpc("emitir_negociacao", {
+      p_usuario_id: usuarioId,
+      p_cliente: { nome, celular, email },
+      p_veiculo: veiculo,
+      p_entrada: payload.entrada,
+      p_resultado: resultado,
+      p_proposta_publica: propostaPublica,
+    });
+    if (error) throw error;
+    const registro = Array.isArray(data) ? data[0] : null;
+    if (!registro?.token_publico)
+      throw new Error("A cotação foi gravada sem retornar o link público.");
+    return NextResponse.json(
+      {
+        numero: String(registro.numero).padStart(6, "0"),
+        url: `/proposta/${registro.token_publico}`,
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    const mensagem = error instanceof Error ? error.message : "Não foi possível salvar a cotação.";
+    return NextResponse.json({ erro: mensagem }, { status: 503 });
+  }
+}
