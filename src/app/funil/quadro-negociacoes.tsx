@@ -45,7 +45,9 @@ export function QuadroNegociacoes({
       });
       const corpo = (await resposta.json()) as { erro?: string };
       if (!resposta.ok) throw new Error(corpo.erro ?? "Não foi possível mover a negociação.");
-      setNegociacoes((atuais) => atuais.map((item) => (item.id === id ? { ...item, etapa } : item)));
+      setNegociacoes((atuais) =>
+        atuais.map((item) => (item.id === id ? { ...item, etapa } : item)),
+      );
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : "Não foi possível mover a negociação.");
     } finally {
@@ -62,12 +64,18 @@ export function QuadroNegociacoes({
           <p>Atualize a etapa conforme a conversa com o cliente avança.</p>
         </div>
       </div>
-      {erro && <p className="form-alert" role="alert">{erro}</p>}
+      {erro && (
+        <p className="form-alert" role="alert">
+          {erro}
+        </p>
+      )}
       {negociacoes.length === 0 ? (
         <div className="pipeline-empty">
           <strong>Seu funil começa com a primeira negociação.</strong>
           <span>Emita uma cotação para registrar o cliente e acompanhar os próximos passos.</span>
-          <Link className="primary-link" href="/cotador">Nova cotação</Link>
+          <Link className="primary-link" href="/cotador">
+            Nova cotação
+          </Link>
         </div>
       ) : (
         <div className="pipeline-board">
@@ -84,19 +92,38 @@ export function QuadroNegociacoes({
                     const cotacao = [...item.cotacoes].sort(
                       (a, b) => Date.parse(b.emitida_em) - Date.parse(a.emitida_em),
                     )[0];
-                    const veiculo = [item.veiculo_marca, item.veiculo_modelo, item.veiculo_ano_modelo]
+                    const propostaAtiva =
+                      cotacao?.valida_ate &&
+                      cotacao.valida_ate >= new Date().toISOString().slice(0, 10);
+                    const veiculo = [
+                      item.veiculo_marca,
+                      item.veiculo_modelo,
+                      item.veiculo_ano_modelo,
+                    ]
                       .filter(Boolean)
                       .join(" ");
                     return (
                       <article className="pipeline-card" key={item.id}>
                         <strong>{item.cliente_nome}</strong>
                         <span>{veiculo || "Veículo não identificado"}</span>
-                        <small>{item.veiculo_placa} · {item.veiculo_uf}</small>
+                        <small>
+                          {item.veiculo_placa} · {item.veiculo_uf}
+                        </small>
                         <small>Celular: {item.cliente_celular}</small>
-                        {cotacao && (
-                          <Link className="quote-reference" href={`/proposta/${cotacao.token_publico}`}>
+                        {cotacao && propostaAtiva && (
+                          <Link
+                            className="quote-reference"
+                            href={`/proposta/${cotacao.token_publico}`}
+                          >
                             Proposta {String(cotacao.numero).padStart(6, "0")} · abrir →
                           </Link>
+                        )}
+                        {cotacao && !propostaAtiva && (
+                          <small>
+                            {cotacao.valida_ate
+                              ? "Proposta expirada"
+                              : "Cotação sem proposta pública"}
+                          </small>
                         )}
                         <label>
                           <span>Mover para</span>
@@ -104,10 +131,14 @@ export function QuadroNegociacoes({
                             aria-label={`Etapa de ${item.cliente_nome}`}
                             value={item.etapa}
                             disabled={atualizando === item.id}
-                            onChange={(event) => void mover(item.id, event.target.value as EtapaNegociacao)}
+                            onChange={(event) =>
+                              void mover(item.id, event.target.value as EtapaNegociacao)
+                            }
                           >
                             {etapasNegociacao.map((opcao) => (
-                              <option key={opcao.valor} value={opcao.valor}>{opcao.rotulo}</option>
+                              <option key={opcao.valor} value={opcao.valor}>
+                                {opcao.rotulo}
+                              </option>
                             ))}
                           </select>
                         </label>
