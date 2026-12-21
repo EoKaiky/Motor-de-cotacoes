@@ -11,7 +11,8 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\"",
     "importar:catalogo": "node --env-file=.env.local scripts/importar-catalogo.mjs",
-    "verificar:casos": "node scripts/verificar-casos-oficiais.mjs"
+    "verificar:casos": "node scripts/verificar-casos-oficiais.mjs",
+    "verificar:regras": "node --test scripts/verificar-regras-motor.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

@@ -84,18 +84,17 @@ function classificarVeiculo(
     }
   }
 
-  const versoes = candidatos.filter((item) => item.tipo === "versao");
-  const familias = candidatos
-    .filter((item) => item.tipo === "familia")
-    .sort((a, b) => b.tamanho - a.tamanho);
-  const encontrados = versoes.length ? versoes : familias;
-  encontrados.sort((a, b) => a.categoria.desempate - b.categoria.desempate);
+  const encontrados = candidatos.sort(
+    (a, b) =>
+      Number(b.tipo === "versao") - Number(a.tipo === "versao") ||
+      b.tamanho - a.tamanho ||
+      a.categoria.desempate - b.categoria.desempate,
+  );
   const encontrado = encontrados[0];
   if (!encontrado) return { fora: "nao_coberto" };
   if (
-    entrada.ano_modelo !== undefined &&
     encontrado.veiculo.ano_minimo !== null &&
-    entrada.ano_modelo < encontrado.veiculo.ano_minimo
+    (entrada.ano_modelo === undefined || entrada.ano_modelo < encontrado.veiculo.ano_minimo)
   ) {
     return {
       fora: "ano_nao_coberto",
