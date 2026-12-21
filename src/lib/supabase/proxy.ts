@@ -31,6 +31,23 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const publicRoute =
     path === "/login" || path.startsWith("/auth/") || path.startsWith("/proposta/");
+  if (data?.claims && !path.startsWith("/proposta/") && !path.startsWith("/auth/")) {
+    const { data: perfil, error } = await supabase
+      .from("profiles")
+      .select("ativo")
+      .eq("id", data.claims.sub)
+      .maybeSingle();
+    if (error || !perfil?.ativo) {
+      await supabase.auth.signOut({ scope: "local" });
+      const target = request.nextUrl.clone();
+      target.pathname = "/login";
+      target.search = "";
+      target.searchParams.set("erro", "acesso");
+      const redirect = NextResponse.redirect(target);
+      response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+      return redirect;
+    }
+  }
   if (!data?.claims && !publicRoute) {
     const target = request.nextUrl.clone();
     target.pathname = "/login";

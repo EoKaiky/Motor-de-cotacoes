@@ -4,9 +4,9 @@ import LoginForm from "./login-form";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; erro?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, erro } = await searchParams;
   const destino =
     next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/";
   return (
@@ -20,6 +20,11 @@ export default async function LoginPage({
         <p className="login-description">
           Entre para criar cotações e acompanhar suas negociações.
         </p>
+        {erro === "acesso" && (
+          <p className="form-alert" role="alert">
+            A conta ainda não foi ativada para acesso comercial. Fale com o administrador.
+          </p>
+        )}
         <LoginForm destino={destino} />
       </section>
       <p className="login-footer">Acesso restrito à equipe autorizada.</p>

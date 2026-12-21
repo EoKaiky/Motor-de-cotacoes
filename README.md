@@ -39,7 +39,7 @@ Sem variáveis Supabase, o ambiente de desenvolvimento calcula usando `dados.jso
 ## Conectar o Supabase
 
 1. Crie `.env.local` a partir de `.env.example`.
-2. Preencha `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`. A chave secreta é usada somente pelo script de importação e nunca deve ser enviada ao navegador.
-3. Aplique `supabase/migrations/202612160001_core.sql` no SQL Editor do projeto.
-4. Crie os usuários no Supabase Auth. Para tornar a primeira conta administradora, ajuste `profiles.papel` para `admin` pelo SQL Editor.
+2. Preencha `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY`. A chave secreta é usada no servidor e no script de importação.
+3. Aplique os arquivos de `supabase/migrations` em ordem de nome no SQL Editor do projeto.
+4. Crie os usuários no Supabase Auth. No SQL Editor, ative os perfis autorizados com `update public.profiles set ativo = true where id = 'UUID_DO_USUARIO';`. Para a primeira conta administradora, ajuste também `papel = 'admin'` na mesma atualização.
 5. Rode `npm run importar:catalogo` para carregar as tabelas e listas do desafio.
