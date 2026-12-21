@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import type { CotacaoCalculada } from "@/lib/motor-cotacao";
 
@@ -46,7 +45,9 @@ export default async function PropostaPage({ params }: { params: Promise<{ token
     );
   }
 
-  const telefone = proposta.vendedor.telefone?.replace(/\D/g, "");
+  const telefoneLimpo = proposta.vendedor.telefone?.replace(/\D/g, "");
+  const telefone =
+    telefoneLimpo && [10, 11].includes(telefoneLimpo.length) ? `55${telefoneLimpo}` : telefoneLimpo;
   return (
     <main className="proposal-page">
       <header className="proposal-heading">
@@ -72,6 +73,26 @@ export default async function PropostaPage({ params }: { params: Promise<{ token
               <span>/mês</span>
             </p>
             <p className="price-note">Adesão: {moeda(plano.adesao_final_centavos)}</p>
+            {plano.adicionais.some((item) => item.marcado) && (
+              <>
+                <h3>Adicionais contratados</h3>
+                <ul className="service-list">
+                  {plano.adicionais
+                    .filter((item) => item.marcado)
+                    .map((item) => (
+                      <li key={item.id}>
+                        {item.nome} · {moeda(item.preco_centavos)}
+                      </li>
+                    ))}
+                </ul>
+              </>
+            )}
+            {plano.cupom_pct > 0 && (
+              <p className="price-note">
+                Mensalidade de tabela {moeda(plano.mensalidade_original_centavos)} · desconto de{" "}
+                {plano.cupom_pct}% sobre a mensalidade com adicionais.
+              </p>
+            )}
             <h3>Serviços incluídos</h3>
             <ul className="service-list">
               {plano.servicos.map((servico, index) => (
@@ -95,6 +116,9 @@ export default async function PropostaPage({ params }: { params: Promise<{ token
           </h2>
         </div>
       </section>
+      {proposta.resultado.cobra_rastreador && (
+        <p className="workbench-note">Esta cotação exige rastreador.</p>
+      )}
       <footer className="proposal-footer">
         <p>Atendimento com {proposta.vendedor.nome}</p>
         {telefone && (
@@ -107,9 +131,7 @@ export default async function PropostaPage({ params }: { params: Promise<{ token
             Falar com o vendedor
           </a>
         )}
-        <p>
-          <Link href="/">Liga Proteção</Link>
-        </p>
+        <p>Liga Proteção</p>
       </footer>
     </main>
   );

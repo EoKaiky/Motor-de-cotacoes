@@ -22,7 +22,10 @@ export default async function Inicio() {
     }
   }
   const abertas = negociacoes.filter((item) => !["venda", "perdida"].includes(item.etapa)).length;
-  const propostas = negociacoes.reduce((total, item) => total + item.cotacoes.length, 0);
+  const propostas = negociacoes.reduce(
+    (total, item) => total + item.cotacoes.filter((cotacao) => cotacao.valida_ate !== null).length,
+    0,
+  );
   const vendas = negociacoes.filter((item) => item.etapa === "venda").length;
 
   return (
@@ -32,9 +35,15 @@ export default async function Inicio() {
           Liga <span>Proteção</span>
         </Link>
         <p className="nav-label">OPERAÇÃO</p>
-        <Link className="nav-item active" href="/">Visão geral</Link>
-        <Link className="nav-item" href="#pipeline-title">Funil</Link>
-        <Link className="nav-item" href="/cotador">Nova cotação</Link>
+        <Link className="nav-item active" href="/">
+          Visão geral
+        </Link>
+        <Link className="nav-item" href="#pipeline-title">
+          Funil
+        </Link>
+        <Link className="nav-item" href="/cotador">
+          Nova cotação
+        </Link>
         <div className="sidebar-footer">
           Painel comercial
           <br />
@@ -98,7 +107,9 @@ export default async function Inicio() {
           </p>
         )}
         {!process.env.NEXT_PUBLIC_SUPABASE_URL && (
-          <p className="workbench-note">Configure o Supabase para acompanhar negociações salvas no funil.</p>
+          <p className="workbench-note">
+            Configure o Supabase para acompanhar negociações salvas no funil.
+          </p>
         )}
         <QuadroNegociacoes negociacoesIniciais={negociacoes} />
       </section>
