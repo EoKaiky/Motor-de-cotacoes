@@ -26,10 +26,12 @@ export default async function CotadorPage() {
         </p>
       </section>
       <CotadorForm bases={bases} ufs={ufs} />
-      <p className="workbench-note">
-        Ambiente de desenvolvimento: esta etapa calcula valores, mas ainda não grava a negociação
-        nem gera uma proposta.
-      </p>
+      {!process.env.NEXT_PUBLIC_SUPABASE_URL && (
+        <p className="workbench-note">
+          Configure o Supabase para salvar negociações e gerar propostas. A simulação local usa o
+          catálogo do desafio.
+        </p>
+      )}
     </main>
   );
 }

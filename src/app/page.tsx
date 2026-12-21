@@ -5,28 +5,43 @@ import { createClient } from "@/lib/supabase/server";
 export default async function Inicio() {
   let negociacoes: NegociacaoQuadro[] = [];
   let erroCarregamento = false;
+  let abertas = 0;
+  let propostas = 0;
+  let vendas = 0;
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     try {
       const supabase = await createClient();
-      const { data, error } = await supabase
-        .from("negociacoes")
-        .select(
-          "id, etapa, cliente_nome, cliente_celular, veiculo_placa, veiculo_marca, veiculo_modelo, veiculo_ano_modelo, veiculo_uf, atualizada_em, cotacoes(numero, token_publico, valida_ate, emitida_em)",
-        )
-        .order("atualizada_em", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      negociacoes = (data ?? []) as unknown as NegociacaoQuadro[];
+      const [quadro, totalAbertas, totalPropostas, totalVendas] = await Promise.all([
+        supabase
+          .from("negociacoes")
+          .select(
+            "id, etapa, cliente_nome, cliente_celular, veiculo_placa, veiculo_marca, veiculo_modelo, veiculo_ano_modelo, veiculo_uf, atualizada_em, cotacoes(numero, token_publico, valida_ate, emitida_em)",
+          )
+          .order("atualizada_em", { ascending: false })
+          .limit(100),
+        supabase
+          .from("negociacoes")
+          .select("id", { count: "exact", head: true })
+          .in("etapa", ["novo_lead", "cotacao", "em_negociacao"]),
+        supabase
+          .from("cotacoes")
+          .select("id", { count: "exact", head: true })
+          .not("valida_ate", "is", null),
+        supabase
+          .from("negociacoes")
+          .select("id", { count: "exact", head: true })
+          .eq("etapa", "venda"),
+      ]);
+      const erro = quadro.error ?? totalAbertas.error ?? totalPropostas.error ?? totalVendas.error;
+      if (erro) throw erro;
+      negociacoes = (quadro.data ?? []) as unknown as NegociacaoQuadro[];
+      abertas = totalAbertas.count ?? 0;
+      propostas = totalPropostas.count ?? 0;
+      vendas = totalVendas.count ?? 0;
     } catch {
       erroCarregamento = true;
     }
   }
-  const abertas = negociacoes.filter((item) => !["venda", "perdida"].includes(item.etapa)).length;
-  const propostas = negociacoes.reduce(
-    (total, item) => total + item.cotacoes.filter((cotacao) => cotacao.valida_ate !== null).length,
-    0,
-  );
-  const vendas = negociacoes.filter((item) => item.etapa === "venda").length;
 
   return (
     <main className="dashboard-wrap">
@@ -57,11 +72,13 @@ export default async function Inicio() {
             <h1>Visão geral</h1>
           </div>
           <div className="dashboard-actions">
-            <form action="/auth/sair" method="post">
-              <button className="quiet-button" type="submit">
-                Sair
-              </button>
-            </form>
+            {process.env.NEXT_PUBLIC_SUPABASE_URL && (
+              <form action="/auth/sair" method="post">
+                <button className="quiet-button" type="submit">
+                  Sair
+                </button>
+              </form>
+            )}
             <Link className="primary-link" href="/cotador">
               + Nova cotação
             </Link>
@@ -76,7 +93,7 @@ export default async function Inicio() {
           <article className="stat-card">
             <span>Propostas emitidas</span>
             <strong>{propostas}</strong>
-            <small>nas negociações recentes</small>
+            <small>no histórico disponível</small>
           </article>
           <article className="stat-card">
             <span>Vendas</span>
