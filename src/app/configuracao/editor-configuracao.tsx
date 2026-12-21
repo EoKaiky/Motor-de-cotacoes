@@ -157,6 +157,41 @@ function EditorNo({
   }
   if (valor !== null && typeof valor === "object") {
     const objeto = valor as Objeto;
+    if (campo === "participacao") {
+      const percentual = objeto.tipo === "percentual";
+      const campoValor = percentual ? "bps" : "centavos";
+      return (
+        <fieldset className="config-item">
+          <legend>Participação</legend>
+          <label className="config-label">
+            Tipo
+            <select
+              value={percentual ? "percentual" : "fixa"}
+              onChange={(event) =>
+                alterar(
+                  event.target.value === "percentual"
+                    ? { tipo: "percentual", bps: Number(objeto.bps ?? 0) }
+                    : { tipo: "fixa", centavos: Number(objeto.centavos ?? 0) },
+                )
+              }
+            >
+              <option value="fixa">Fixa</option>
+              <option value="percentual">Percentual</option>
+            </select>
+          </label>
+          <label className="config-label">
+            {percentual ? "Pontos base (100 = 1%)" : "Valor em centavos"}
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={Number(objeto[campoValor] ?? 0)}
+              onChange={(event) => alterar({ ...objeto, [campoValor]: Number(event.target.value) })}
+            />
+          </label>
+        </fieldset>
+      );
+    }
     const dinamico = mapas.has(campo);
     function adicionarChave() {
       const chave = novaChave.trim();
@@ -202,7 +237,14 @@ function EditorNo({
                   value={novaChave}
                   onChange={(event) => setNovaChave(event.target.value)}
                 />
-                <button className="secondary-button" type="button" onClick={adicionarChave}>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={adicionarChave}
+                  disabled={
+                    !/^[a-zA-Z0-9_-]+$/.test(novaChave.trim()) || novaChave.trim() in objeto
+                  }
+                >
                   Adicionar referência
                 </button>
               </div>
