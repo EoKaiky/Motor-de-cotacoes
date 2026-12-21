@@ -47,6 +47,22 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  const celularDigitos = celular.replace(/\D/g, "");
+  const celularValido =
+    [10, 11].includes(celularDigitos.length) ||
+    ([12, 13].includes(celularDigitos.length) && celularDigitos.startsWith("55"));
+  if (
+    !/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(placa) ||
+    !celularValido ||
+    (email !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
+    !payload.entrada.uf ||
+    !/^[a-zA-Z]{2}$/.test(payload.entrada.uf.trim())
+  ) {
+    return NextResponse.json(
+      { erro: "Confira a placa, o celular com DDD, o e-mail e o estado de circulação." },
+      { status: 400 },
+    );
+  }
 
   try {
     const session = await createClient();
