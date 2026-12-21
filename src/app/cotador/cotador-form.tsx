@@ -39,6 +39,22 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
   const [placa, setPlaca] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [linkProposta, setLinkProposta] = useState("");
+  const [assinaturaCalculada, setAssinaturaCalculada] = useState("");
+  const assinaturaAtual = JSON.stringify({
+    data,
+    base,
+    uf,
+    tipo,
+    marca,
+    modelo,
+    ano,
+    fipe,
+    plano,
+    cupom,
+    adesao,
+    adicionais,
+  });
+  const valoresAtualizados = assinaturaCalculada === assinaturaAtual;
 
   function montarEntrada(): EntradaCotacao | null {
     const valorFipe = centavosDoCampo(fipe);
@@ -49,6 +65,10 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
     const adesaoCentavos = adesao ? centavosDoCampo(adesao) : undefined;
     if (adesao && adesaoCentavos === undefined) {
       setAviso("Informe a adesão combinada em reais, com até duas casas decimais.");
+      return null;
+    }
+    if (adesao && !plano) {
+      setAviso("Escolha um plano para combinar o valor da adesão.");
       return null;
     }
     return {
@@ -72,6 +92,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
   async function cotar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAviso("");
+    setLinkProposta("");
     const payload = montarEntrada();
     if (!payload) return;
     setCarregando(true);
@@ -84,6 +105,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
       const corpo = await resposta.json();
       if (!resposta.ok) throw new Error(corpo.erro ?? "Não foi possível calcular a cotação.");
       setResultado(corpo as ResultadoCotacao);
+      setAssinaturaCalculada(assinaturaAtual);
     } catch (erro) {
       setAviso(erro instanceof Error ? erro.message : "Ocorreu um erro ao calcular a cotação.");
     } finally {
@@ -92,6 +114,10 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
   }
 
   async function gerarProposta() {
+    if (!valoresAtualizados) {
+      setAviso("Atualize os valores antes de registrar a negociação.");
+      return;
+    }
     setAviso("");
     setLinkProposta("");
     const entrada = montarEntrada();
@@ -273,6 +299,11 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
       </form>
 
       <section className="result-column" aria-live="polite">
+        {resultado && !valoresAtualizados && (
+          <p className="workbench-note">
+            Os dados mudaram. Calcule novamente para atualizar a prévia.
+          </p>
+        )}
         {!resultado && (
           <div className="empty-state">
             <span className="empty-icon">↗</span>
@@ -287,6 +318,20 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
             <p>
               Código: <code>{resultado.codigo}</code>
             </p>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setPlano("");
+                setCupom("");
+                setAdesao("");
+                setAdicionais({});
+                setResultado(null);
+                setAssinaturaCalculada("");
+              }}
+            >
+              Limpar ajustes e comparar novamente
+            </button>
           </div>
         )}
         {resultado?.status === "fora_da_tabela" && (
@@ -303,7 +348,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
               className="primary-button"
               type="button"
               onClick={gerarProposta}
-              disabled={salvando}
+              disabled={salvando || !valoresAtualizados}
             >
               {salvando ? "Registrando…" : "Registrar negociação sem proposta"}
             </button>
@@ -399,7 +444,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
                           <label key={adicional.id}>
                             <input
                               type="checkbox"
-                              checked={adicional.marcado}
+                              checked={(adicionais[item.plano] ?? []).includes(adicional.id)}
                               onChange={(event) =>
                                 marcarAdicional(item.plano, adicional.id, event.target.checked)
                               }
@@ -425,11 +470,11 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
               className="primary-button"
               type="button"
               onClick={gerarProposta}
-              disabled={salvando}
+              disabled={salvando || !valoresAtualizados}
             >
               {salvando ? "Salvando…" : "Gerar proposta para o cliente"}
             </button>
-            {linkProposta && (
+            {linkProposta && valoresAtualizados && (
               <p className="quote-validity">
                 Link público:{" "}
                 <a href={linkProposta} target="_blank" rel="noreferrer">
