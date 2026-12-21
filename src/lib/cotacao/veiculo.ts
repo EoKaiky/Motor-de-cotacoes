@@ -94,7 +94,8 @@ function classificarVeiculo(
   if (!encontrado) return { fora: "nao_coberto" };
   if (
     encontrado.veiculo.ano_minimo !== null &&
-    (entrada.ano_modelo === undefined || entrada.ano_modelo < encontrado.veiculo.ano_minimo)
+    entrada.ano_modelo !== undefined &&
+    entrada.ano_modelo < encontrado.veiculo.ano_minimo
   ) {
     return {
       fora: "ano_nao_coberto",

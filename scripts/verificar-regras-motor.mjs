@@ -44,16 +44,17 @@ test("a família mais longa vence antes do desempate por categoria", () => {
     ],
   });
   const resultado = calcularCotacao(catalogo, entrada);
-  assert.equal(resultado.status, "fora_da_tabela");
+  assert.equal(resultado.status, "ok");
   assert.equal(resultado.categoria, "carro");
 });
 
-test("uma categoria com ano mínimo exige o ano do modelo", () => {
+test("o ano mínimo é conferido quando o ano do modelo é informado", () => {
   const { catalogo, entrada } = prepararLista({
     carro: [{ marca: "Marca Teste", familias: ["Modelo"], versoes: [], ano_minimo: 2020 }],
   });
-  const resultado = calcularCotacao(catalogo, entrada);
+  const resultado = calcularCotacao(catalogo, { ...entrada, ano_modelo: 2019 });
   assert.equal(resultado.status, "fora_da_tabela");
   assert.equal(resultado.motivo, "ano_nao_coberto");
   assert.equal(resultado.cobre_desde, 2020);
+  assert.equal(calcularCotacao(catalogo, entrada).status, "ok");
 });
