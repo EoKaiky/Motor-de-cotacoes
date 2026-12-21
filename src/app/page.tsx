@@ -73,7 +73,11 @@ export default async function Inicio() {
         <div className="sidebar-footer">
           Painel comercial
           <br />
-          <span>Ambiente de desenvolvimento</span>
+          <span>
+            {process.env.NEXT_PUBLIC_SUPABASE_URL
+              ? "Acesso autenticado"
+              : "Ambiente de desenvolvimento"}
+          </span>
         </div>
       </aside>
       <section className="dashboard-main">
