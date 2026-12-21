@@ -2,9 +2,25 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { calcularCotacao } from "../src/lib/motor-cotacao.ts";
+import { ehEntradaCotacao } from "../src/lib/cotacao/validar-entrada.ts";
 
 const require = createRequire(import.meta.url);
 const dados = require("../dados.json");
+
+test("a API aceita os casos oficiais e rejeita estruturas inválidas", () => {
+  for (const caso of dados.casos_de_conferencia.casos) assert.ok(ehEntradaCotacao(caso.entrada));
+  const entrada = dados.casos_de_conferencia.casos[0].entrada;
+  for (const alteracao of [
+    { tipo: "avião" },
+    { valor_fipe_centavos: 1.5 },
+    { adicionais: { principal: "seguro" } },
+    { adesoes: { principal: -1 } },
+    { cupom_pct: 100 },
+    { data: "2026-02-30" },
+  ])
+    assert.equal(ehEntradaCotacao({ ...entrada, ...alteracao }), false);
+  assert.equal(ehEntradaCotacao(null), false);
+});
 
 function prepararLista(categorias) {
   const catalogo = structuredClone(dados);

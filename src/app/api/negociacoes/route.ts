@@ -2,6 +2,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { obterCatalogo } from "@/lib/catalogo/obter-catalogo";
 import { calcularCotacao, type EntradaCotacao } from "@/lib/motor-cotacao";
+import { ehEntradaCotacao } from "@/lib/cotacao/validar-entrada";
 import { createClient } from "@/lib/supabase/server";
 
 type Payload = {
@@ -19,7 +20,11 @@ function texto(valor: unknown, maximo: number): string | null {
 export async function POST(request: Request) {
   let payload: Payload;
   try {
-    payload = (await request.json()) as Payload;
+    const corpo: unknown = await request.json();
+    if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) {
+      return NextResponse.json({ erro: "Corpo da requisição inválido." }, { status: 400 });
+    }
+    payload = corpo as Payload;
   } catch {
     return NextResponse.json({ erro: "Corpo da requisição inválido." }, { status: 400 });
   }
@@ -30,7 +35,13 @@ export async function POST(request: Request) {
   const placa = texto(payload.placa, 10)
     ?.toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
-  if (!nome || !celular || (payload.cliente?.email && !email) || !placa || !payload.entrada) {
+  if (
+    !nome ||
+    !celular ||
+    (payload.cliente?.email && !email) ||
+    !placa ||
+    !ehEntradaCotacao(payload.entrada)
+  ) {
     return NextResponse.json(
       { erro: "Confira nome, celular, placa e dados da cotação." },
       { status: 400 },
