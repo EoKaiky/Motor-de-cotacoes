@@ -35,6 +35,11 @@ export default async function ConfiguracaoPage() {
         <h1>Configuração do catálogo</h1>
         <p>Edite regionais, bases, serviços, adicionais, planos e tabelas de preços.</p>
       </section>
+      <p>
+        <Link className="secondary-button" href="/configuracao/usuarios">
+          Gerenciar usuários
+        </Link>
+      </p>
       <EditorConfiguracao inicial={configuracao} atualizadoEm={data.atualizado_em} />
     </main>
   );
