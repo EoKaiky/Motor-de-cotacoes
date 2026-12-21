@@ -62,6 +62,9 @@ export default async function Inicio() {
         <Link className="nav-item" href="/cotador">
           Nova cotação
         </Link>
+        <Link className="nav-item" href="/cotacoes">
+          Histórico de cotações
+        </Link>
         {administrador && (
           <Link className="nav-item" href="/configuracao">
             Configuração
