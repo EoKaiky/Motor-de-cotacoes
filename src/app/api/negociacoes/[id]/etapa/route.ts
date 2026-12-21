@@ -28,11 +28,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       .from("negociacoes")
       .update({ etapa, atualizada_em: new Date().toISOString() })
       .eq("id", id)
-      .select("id, etapa")
+      .select("id, etapa, atualizada_em")
       .maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ erro: "Negociação não encontrada." }, { status: 404 });
-    return NextResponse.json({ id: data.id, etapa: data.etapa });
+    return NextResponse.json({ id: data.id, etapa: data.etapa, atualizada_em: data.atualizada_em });
   } catch {
     return NextResponse.json({ erro: "Não foi possível atualizar a negociação." }, { status: 503 });
   }

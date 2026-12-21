@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { etapasNegociacao, type EtapaNegociacao } from "@/lib/negociacoes/etapas";
 
@@ -30,6 +31,7 @@ export function QuadroNegociacoes({
 }: {
   negociacoesIniciais: NegociacaoQuadro[];
 }) {
+  const router = useRouter();
   const [negociacoes, setNegociacoes] = useState(negociacoesIniciais);
   const [atualizando, setAtualizando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -43,11 +45,16 @@ export function QuadroNegociacoes({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ etapa }),
       });
-      const corpo = (await resposta.json()) as { erro?: string };
+      const corpo = (await resposta.json()) as { erro?: string; atualizada_em?: string };
       if (!resposta.ok) throw new Error(corpo.erro ?? "Não foi possível mover a negociação.");
       setNegociacoes((atuais) =>
-        atuais.map((item) => (item.id === id ? { ...item, etapa } : item)),
+        atuais.map((item) =>
+          item.id === id
+            ? { ...item, etapa, atualizada_em: corpo.atualizada_em ?? item.atualizada_em }
+            : item,
+        ),
       );
+      router.refresh();
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : "Não foi possível mover a negociação.");
     } finally {
