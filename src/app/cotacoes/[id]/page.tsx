@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { ResultadoCotacao } from "@/lib/motor-cotacao";
+import CompartilharProposta from "../compartilhar-proposta";
 
 type Retrato = {
   numero: string;
@@ -54,9 +55,10 @@ export default async function CotacaoPage({ params }: { params: Promise<{ id: st
         <p>Celular {retrato.cliente.celular}</p>
         {retrato.cliente.email && <p>E-mail {retrato.cliente.email}</p>}
         {data.valida_ate && data.valida_ate >= hoje && (
-          <Link className="primary-link" href={`/proposta/${data.token_publico}`}>
-            Abrir proposta pública
-          </Link>
+          <CompartilharProposta
+            caminho={`/proposta/${data.token_publico}`}
+            celular={retrato.cliente.celular}
+          />
         )}
       </section>
       {resultado.status === "fora_da_tabela" && (

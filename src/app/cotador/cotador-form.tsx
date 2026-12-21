@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import type { EntradaCotacao, ResultadoCotacao } from "@/lib/motor-cotacao";
 import ConsultaFipe from "./consulta-fipe";
+import CompartilharProposta from "@/app/cotacoes/compartilhar-proposta";
 
 type Opcao = { id: string; nome: string };
 
@@ -32,13 +33,14 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
   const [fipe, setFipe] = useState("");
   const [plano, setPlano] = useState("");
   const [cupom, setCupom] = useState("");
-  const [adesao, setAdesao] = useState("");
+  const [adesoes, setAdesoes] = useState<Record<string, string>>({});
   const [adicionais, setAdicionais] = useState<Record<string, string[]>>({});
   const [clienteNome, setClienteNome] = useState("");
   const [clienteCelular, setClienteCelular] = useState("");
   const [clienteEmail, setClienteEmail] = useState("");
   const [placa, setPlaca] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [registrado, setRegistrado] = useState(false);
   const [linkProposta, setLinkProposta] = useState("");
   const [assinaturaCalculada, setAssinaturaCalculada] = useState("");
   const assinaturaAtual = JSON.stringify({
@@ -52,7 +54,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
     fipe,
     plano,
     cupom,
-    adesao,
+    adesoes,
     adicionais,
   });
   const valoresAtualizados = assinaturaCalculada === assinaturaAtual;
@@ -63,14 +65,15 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
       setAviso("Informe o valor FIPE em reais, por exemplo 77.829,00.");
       return null;
     }
-    const adesaoCentavos = adesao ? centavosDoCampo(adesao) : undefined;
-    if (adesao && adesaoCentavos === undefined) {
-      setAviso("Informe a adesão combinada em reais, com até duas casas decimais.");
-      return null;
-    }
-    if (adesao && !plano) {
-      setAviso("Escolha um plano para combinar o valor da adesão.");
-      return null;
+    const valoresAdesao: Record<string, number> = {};
+    for (const [id, valor] of Object.entries(adesoes)) {
+      if (!valor.trim()) continue;
+      const centavos = centavosDoCampo(valor);
+      if (centavos === undefined) {
+        setAviso("Informe a adesão combinada em reais, com até duas casas decimais.");
+        return null;
+      }
+      valoresAdesao[id] = centavos;
     }
     return {
       data,
@@ -84,9 +87,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
       ...(plano ? { plano } : {}),
       ...(cupom ? { cupom_pct: Number(cupom) } : {}),
       ...(Object.keys(adicionais).length ? { adicionais } : {}),
-      ...(adesao && plano && adesaoCentavos !== undefined
-        ? { adesoes: { [plano]: adesaoCentavos } }
-        : {}),
+      ...(Object.keys(valoresAdesao).length ? { adesoes: valoresAdesao } : {}),
     };
   }
 
@@ -94,6 +95,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
     event.preventDefault();
     setAviso("");
     setLinkProposta("");
+    setRegistrado(false);
     const payload = montarEntrada();
     if (!payload) return;
     setCarregando(true);
@@ -141,6 +143,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
       const corpo = await resposta.json();
       if (!resposta.ok) throw new Error(corpo.erro ?? "Não foi possível gerar a proposta.");
       setLinkProposta(typeof corpo.url === "string" ? corpo.url : "");
+      setRegistrado(true);
       setAviso(
         corpo.url
           ? `Proposta ${corpo.numero as string} salva com sucesso.`
@@ -335,7 +338,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
               onClick={() => {
                 setPlano("");
                 setCupom("");
-                setAdesao("");
+                setAdesoes({});
                 setAdicionais({});
                 setResultado(null);
                 setAssinaturaCalculada("");
@@ -359,7 +362,7 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
               className="primary-button"
               type="button"
               onClick={gerarProposta}
-              disabled={salvando || !valoresAtualizados}
+              disabled={salvando || registrado || !valoresAtualizados}
             >
               {salvando ? "Registrando…" : "Registrar negociação sem proposta"}
             </button>
@@ -406,9 +409,12 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
                   Adesão combinada (R$)
                   <input
                     inputMode="decimal"
-                    value={adesao}
-                    onChange={(event) => setAdesao(event.target.value)}
-                    placeholder="Em branco mantém a tabela"
+                    value={plano ? (adesoes[plano] ?? "") : ""}
+                    disabled={!plano}
+                    onChange={(event) =>
+                      setAdesoes((atuais) => ({ ...atuais, [plano]: event.target.value }))
+                    }
+                    placeholder={plano ? "Em branco mantém a tabela" : "Escolha um plano"}
                   />
                 </label>
               </div>
@@ -481,17 +487,17 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
               className="primary-button"
               type="button"
               onClick={gerarProposta}
-              disabled={salvando || !valoresAtualizados}
+              disabled={salvando || registrado || !valoresAtualizados || !plano}
             >
               {salvando ? "Salvando…" : "Gerar proposta para o cliente"}
             </button>
-            {linkProposta && valoresAtualizados && (
+            {!plano && (
               <p className="quote-validity">
-                Link público:{" "}
-                <a href={linkProposta} target="_blank" rel="noreferrer">
-                  Abrir proposta
-                </a>
+                Escolha um plano e atualize os valores para gerar a proposta.
               </p>
+            )}
+            {linkProposta && valoresAtualizados && (
+              <CompartilharProposta caminho={linkProposta} celular={clienteCelular} />
             )}
           </>
         )}
