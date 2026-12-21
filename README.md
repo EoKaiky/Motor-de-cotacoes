@@ -14,11 +14,11 @@ As especificações estão em `playbook.md` e os dados operacionais, tabelas, li
 - Proposta pública, responsiva e válida por sete dias.
 - Autenticação para restringir o acesso ao sistema e à configuração.
 
-## Estado e próximos passos
+## Estado atual e publicação
 
 O motor modular, os dez cenários oficiais, o formulário de cotação com consulta FIPE, autenticação Supabase, migrações de persistência, funil, configuração administrativa e página pública de proposta estão implementados. Formatação, lint, TypeScript e build passam localmente.
 
-Ainda é necessário aplicar e validar as migrações no Supabase, importar o catálogo e testar login, gravação e leitura pública com credenciais locais. O histórico completo de cotações e a publicação permanecem como etapas seguintes.
+O projeto está publicado em [Motor de cotações](https://motor-de-cotacoes-sooty.vercel.app). As migrações e a importação do catálogo foram realizadas no Supabase. O login, a gravação de cotações e a leitura pública de propostas foram validados no ambiente publicado. O histórico está disponível no painel autenticado.
 
 ## Stack indicada pelo desafio
 
