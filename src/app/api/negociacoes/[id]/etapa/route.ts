@@ -17,7 +17,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const session = await createClient();
     const { data: claimsData, error: authError } = await session.auth.getClaims();
     if (authError || typeof claimsData?.claims?.sub !== "string") {
-      return NextResponse.json({ erro: "Entre novamente para atualizar a negociação." }, { status: 401 });
+      return NextResponse.json(
+        { erro: "Entre novamente para atualizar a negociação." },
+        { status: 401 },
+      );
     }
 
     const { id } = await params;
