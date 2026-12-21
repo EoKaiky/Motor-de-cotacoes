@@ -782,6 +782,20 @@ select:focus-visible {
   padding: 48px 0 64px;
 }
 
+.fipe-consulta {
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.fipe-consulta > p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .proposal-heading {
   margin: 0 0 28px;
 }

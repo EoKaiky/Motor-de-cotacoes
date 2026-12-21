@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { EntradaCotacao, ResultadoCotacao } from "@/lib/motor-cotacao";
+import ConsultaFipe from "./consulta-fipe";
 
 type Opcao = { id: string; nome: string };
 
@@ -205,6 +206,16 @@ export default function CotadorForm({ bases, ufs }: { bases: Opcao[]; ufs: strin
         </fieldset>
         <fieldset>
           <legend>Veículo e circulação</legend>
+          <ConsultaFipe
+            key={tipo}
+            tipo={tipo}
+            onAplicar={(dados) => {
+              setMarca(dados.marca);
+              setModelo(dados.modelo);
+              setAno(dados.ano);
+              setFipe(dados.valor);
+            }}
+          />
           <div className="fields-grid">
             <label>
               Tipo
