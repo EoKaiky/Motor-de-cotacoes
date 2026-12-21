@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { QuadroNegociacoes, type NegociacaoQuadro } from "@/app/funil/quadro-negociacoes";
 import { createClient } from "@/lib/supabase/server";
+import { obterAdministrador } from "@/lib/supabase/admin";
 
 export default async function Inicio() {
   let negociacoes: NegociacaoQuadro[] = [];
@@ -8,8 +9,10 @@ export default async function Inicio() {
   let abertas = 0;
   let propostas = 0;
   let vendas = 0;
+  let administrador = false;
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     try {
+      administrador = Boolean(await obterAdministrador());
       const supabase = await createClient();
       const [quadro, totalAbertas, totalPropostas, totalVendas] = await Promise.all([
         supabase
@@ -59,6 +62,11 @@ export default async function Inicio() {
         <Link className="nav-item" href="/cotador">
           Nova cotação
         </Link>
+        {administrador && (
+          <Link className="nav-item" href="/configuracao">
+            Configuração
+          </Link>
+        )}
         <div className="sidebar-footer">
           Painel comercial
           <br />

@@ -16,9 +16,9 @@ As especificações estão em `playbook.md` e os dados operacionais, tabelas, li
 
 ## Estado e próximos passos
 
-O motor modular, os dez cenários oficiais, o formulário de cotação, autenticação Supabase, migração de persistência e página pública de proposta estão implementados. Formatação, lint, TypeScript e build passam localmente.
+O motor modular, os dez cenários oficiais, o formulário de cotação com consulta FIPE, autenticação Supabase, migrações de persistência, funil, configuração administrativa e página pública de proposta estão implementados. Formatação, lint, TypeScript e build passam localmente.
 
-Ainda é necessário criar o projeto Supabase, aplicar e validar a migração, importar o catálogo e testar login, gravação e leitura pública com credenciais locais. A configuração administrativa e o acompanhamento completo do funil comercial permanecem como etapas seguintes.
+Ainda é necessário aplicar e validar as migrações no Supabase, importar o catálogo e testar login, gravação e leitura pública com credenciais locais. O histórico completo de cotações e a publicação permanecem como etapas seguintes.
 
 ## Stack indicada pelo desafio
 

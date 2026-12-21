@@ -796,6 +796,50 @@ select:focus-visible {
   font-size: 13px;
 }
 
+.config-editor {
+  display: grid;
+  gap: 16px;
+  max-width: 900px;
+}
+
+.config-grupo,
+.config-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--white);
+}
+
+.config-grupo summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.config-conteudo,
+.config-campo,
+.config-label,
+.config-chave {
+  display: grid;
+  gap: 10px;
+}
+
+.config-conteudo {
+  margin-top: 12px;
+}
+.config-label {
+  color: var(--ink);
+  font-size: 14px;
+}
+.config-label input:not([type="checkbox"]),
+.config-label select,
+.config-chave input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
 .proposal-heading {
   margin: 0 0 28px;
 }
